@@ -10,7 +10,25 @@ from hero_editor.config import app_home
 
 NAMES = {'en':'English', 'ko':'한국어', 'ja':'日本語', 'zh-CN':'简体中文', 'zh-TW':'繁體中文'}
 AUTO = dict(zip(NAMES, ['Follow Windows', 'Windows 설정 사용', 'Windows に合わせる', '跟随 Windows', '跟隨 Windows']))
-MENU = dict(zip(NAMES, ['Language', '언어', '言語', '语言', '語言']))
+# Hong Kong bauhinia at toolbar resolution.
+HONG_KONG = (
+    '................',
+    '.......####.....',
+    '......####......',
+    '.....##.##......',
+    '.....####...##..',
+    '.##...###.#####.',
+    '#####..#.###.##.',
+    '##.####.###...##',
+    '#####..#.......#',
+    '.###..##.####...',
+    '...#.###..####..',
+    '....####...#.#..',
+    '...##.##...###..',
+    '..#####...###...',
+    '...###....##....',
+    '................',
+)
 choice = 'auto'
 active = 'en'
 pack = {}
@@ -103,15 +121,13 @@ def flag(root,code):
                 if (x-4)**2+(y-4)**2<=5 or (x,y) in ((8,1),(10,3),(10,6),(8,8)):
                     c='#ffde43'
             elif code=='zh-TW':
-                c='#e02230'
-                if x<13 and y<9:
-                    c=white if (x-6)**2+(y-4)**2<=5 or (x-6)**2+(y-4)**2==9 else blue
+                c=white if 5<=x<21 and 1<=y<17 and HONG_KONG[y-1][x-5]=='#' else '#de2910'
             img.put(c,(x+1,y+1))
     return img
 
 
 def toolbar(parent,callback):
-    b=ttk.Menubutton(parent,text=MENU[active],compound='left',padding=(6,5))
+    b=ttk.Menubutton(parent,text=' '+NAMES[active],compound='left',padding=(6,5))
     b.icons={k:flag(parent,k) for k in NAMES}
     b.selection=tk.StringVar(master=parent,value=choice)
     menu=tk.Menu(b,tearoff=False,background='white',foreground='#192f45')
