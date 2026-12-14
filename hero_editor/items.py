@@ -29,6 +29,9 @@ d2savior (MIT) and d2r-horadric-tools (MIT); see TESTING.md):
            | props 0x1FF | [set lists] | [runeword list] | [chronicle] | adv-stash 1 [+8] | align
 """
 from __future__ import annotations
+import languages as lang
+from languages import tr
+
 
 import random
 import secrets
@@ -832,7 +835,7 @@ class ItemBlock:
             raise ItemEditError("the character already has a Horadric Cube")
         slot = position if position is not None else self.free_slot(t, page, info["w"], info["h"])
         if position is not None and not self.fits(t, page, *position, info["w"], info["h"]):
-            raise ItemEditError("物品放不下，或目标格已被占用。")
+            raise ItemEditError(tr('物品放不下，或目标格已被占用。'))
         if slot is None:
             raise ItemEditError(f"no free {info['w']}x{info['h']} space in {GRIDS[page][0]}")
         placed = it.with_location(MODE_STORED, 0, slot[0], slot[1], page)

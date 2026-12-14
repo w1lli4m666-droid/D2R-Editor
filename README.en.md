@@ -1,32 +1,36 @@
 # D2R Editor
 
-[简体中文](README.md) · English
+[English](README.en.md) · [简体中文](README.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
-A Windows x64 desktop editor for offline Diablo II: Resurrected **v105** characters and shared stashes. The interface is in Simplified Chinese. Item art, skill icons and character templates are bundled for offline use.
+A Windows x64 desktop editor for offline Diablo II: Resurrected **v105** characters and shared stashes. Item art, skill icons and character templates are bundled for offline use.
 
 **[Download D2R-Editor.exe](https://github.com/w1lli4m666-droid/D2R-Editor/releases/latest/download/D2R-Editor.exe)** · [Release notes and checksum](https://github.com/w1lli4m666-droid/D2R-Editor/releases/latest)
+
+## Language
+
+On first launch the editor follows the Windows display language. It supports English, Simplified Chinese, Traditional Chinese, Korean and Japanese. Other languages default to English. Use the flag menu at the top right to change languages. Your choice is remembered until you select **Follow Windows**.
 
 ## Quick start
 
 1. Close the game and back up your entire offline save folder. The usual location is `%USERPROFILE%\Saved Games\Diablo II Resurrected`.
-2. Run `D2R-Editor.exe`. Drop a `.d2s` file into the window or choose **人物模板** to create a character. The editor starts with no save loaded.
-3. Choose **导出副本** to export a character to a separate folder. Use **导出共享箱副本** separately for a shared stash. Keep the backup until you have verified the edited files in the game.
+2. Run `D2R-Editor.exe`. Drop a `.d2s` file into the window or choose **Templates** to create a character. The editor starts with no save loaded.
+3. Choose **Export copy** to export a character to a separate folder. Use **Export stash** separately for a shared stash. Keep the backup until you have verified the edited files in the game.
 
-Save processing is local. **导出分享包** creates a ZIP containing the character for you to share manually.
+Save processing is local. **Export ZIP** creates a ZIP containing the character for you to share manually.
 
 ## Controls
 
 | Tab | Actions |
 | --- | --- |
-| 人物模板 · Templates | Start with any of eight classes or choose from 23 level-99 builds. Hover to preview the main skills |
-| 装备与物品 · Inventory | Click an item to edit its appearance, identification or modifiers. Right-click an empty cell to add an item. Drag to move |
-| 技能 · Skills | Left-click to add a level and right-click to remove one. Hold Shift for steps of 20 within 0–99. Hover for effects and prerequisites |
-| 角色属性 · Stats | Edit attributes, resources and gold. Shift-click a spinner arrow for steps of five |
-| 编年史 · Chronicle | Browse uniques, sets and runewords. Filter missing entries and switch between current holdings and shared-stash history |
-| 传送点 / 任务 · Waypoints and quests | Edit by difficulty and act or mark entries complete in bulk |
-| 共享储物箱 · Shared stash | Drop a v105 stash `.d2i` file to view items, edit gold on regular tabs or copy items between a character and the stash |
+| Templates | Start with any of eight classes or choose from 23 level-99 builds. Hover to preview the main skills |
+| Equipment | Click an item to edit its appearance, identification or modifiers. Right-click an empty cell to add an item. Drag to move |
+| Skills | Left-click to add a level and right-click to remove one. Hold Shift for steps of 20 within 0–99. Hover for effects and prerequisites |
+| Stats | Edit attributes, resources and gold. Shift-click a spinner arrow for steps of five |
+| Chronicle | Browse uniques, sets and runewords. Filter missing entries and switch between current holdings and shared-stash history |
+| Waypoints and quests | Edit by difficulty and act or mark entries complete in bulk |
+| Shared stash | Drop a v105 stash `.d2i` file to view items, edit gold on regular tabs or copy items between a character and the stash |
 
-Individual items also use the `.d2i` extension. To import one, right-click an empty inventory cell and select **导入单件 .d2i**.
+Individual items also use the `.d2i` extension. To import one, right-click an empty inventory cell and select **Import .d2i**.
 
 ## Limitations
 

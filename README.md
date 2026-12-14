@@ -1,10 +1,14 @@
 # D2R Editor
 
-简体中文 · [English](README.en.md)
+[English](README.en.md) · [简体中文](README.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
-适用于 Windows x64 的《暗黑破坏神 II：狱火重生》离线存档编辑器。支持 **v105** 角色和共享储物箱。界面为简体中文，贴图与人物模板已内置。
+适用于 Windows x64 的《暗黑破坏神 II：狱火重生》离线存档编辑器。支持 **v105** 角色和共享储物箱。贴图与人物模板已内置。
 
 **[下载最新版 D2R-Editor.exe](https://github.com/w1lli4m666-droid/D2R-Editor/releases/latest/download/D2R-Editor.exe)** · [版本说明与校验文件](https://github.com/w1lli4m666-droid/D2R-Editor/releases/latest)
+
+## 切换语言
+
+首次启动时跟随 Windows 显示语言。支持英文、简体中文、繁体中文、韩文和日文，其他语言默认使用英文。点击右上角的国旗菜单即可切换，软件会记住选择。选择 **跟随 Windows** 可恢复自动识别。
 
 ## 第一次使用
 

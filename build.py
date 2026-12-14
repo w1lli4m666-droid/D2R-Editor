@@ -20,6 +20,7 @@ def build():
         ("NOTICE.md", "."),
         ("hero_editor/vendor/horadric/LICENSE", "hero_editor/vendor/horadric"),
         ("hero_editor/vendor/horadric/ATTRIBUTION.md", "hero_editor/vendor/horadric"),
+        ("locales/*.json", "locales"),
         ("licenses", "licenses"),
         ("item-art/index.json", "item-art"),
         (str(Path(tkinterdnd2.__file__).parent / "tkdnd/win-x64"), "tkinterdnd2/tkdnd/win-x64"),

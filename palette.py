@@ -1,9 +1,17 @@
+import languages as lang
+from languages import tr
 from tkinter import ttk
 
 INK='#192f45'
 BLUE='#1559a6'
 COLORS={1:'#626670',2:'#26384b',3:'#344f66',4:'#2249c0',5:'#087241',6:'#826000',7:'#874714',8:'#b63c06',9:'#7034a0',10:'#875016'}
-LABELS={1:'低劣',2:'普通',3:'超强',4:'魔法',5:'套装',6:'稀有',7:'暗金',8:'手工',9:'淬炼',10:'符文之语'}
+def refresh_language():
+    global LABELS
+    LABELS={1:tr('低劣'),2:tr('普通'),3:tr('超强'),4:tr('魔法'),5:tr('套装'),6:tr('稀有'),7:tr('暗金'),8:tr('手工'),9:tr('淬炼'),10:tr('符文之语')}
+
+
+refresh_language()
+
 def quality(item):
     return 10 if item.runeword else item.quality or 2
 

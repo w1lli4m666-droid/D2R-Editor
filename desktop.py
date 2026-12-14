@@ -1,4 +1,6 @@
-from skill_help import HELP, STAT_HELP
+import languages as lang
+from languages import tr
+import skill_help
 import palette as P
 from pathlib import Path
 from collections import Counter
@@ -12,9 +14,13 @@ from hero_editor import d2s as D, items as I, itemgen as G, itemtext, rules
 from hero_editor import gamedata, gameart
 from hero_editor.config import Settings
 
-PAGES = {"物品栏": I.PAGE_INVENTORY, "个人储物箱": I.PAGE_STASH, "赫拉迪克方块": I.PAGE_CUBE}
-CLASSES = dict(zip(itemtext.CLASS_NAMES, ("亚马逊", "法师", "死灵法师", "圣骑士", "野蛮人", "德鲁伊", "刺客", "术士")))
+def refresh_language():
+    global PAGES, CLASSES
+    PAGES = {tr('物品栏'): I.PAGE_INVENTORY, tr('个人储物箱'): I.PAGE_STASH, tr('赫拉迪克方块'): I.PAGE_CUBE}
+    CLASSES = dict(zip(itemtext.CLASS_NAMES, (tr('亚马逊'), tr('法师'), tr('死灵法师'), tr('圣骑士'), tr('野蛮人'), tr('德鲁伊'), tr('刺客'), tr('术士'))))
 
+
+refresh_language()
 
 ITEM_ART_DIR = Path(__file__).resolve().with_name("item-art")
 
@@ -24,7 +30,6 @@ from heropages import HeroPages,button as action_button
 class Editor(HeroPages):
     def __init__(self, root):
         self.root = root
-        root.title("暗黑破坏神 II · 本地存档编辑器")
         root.geometry("1380x820")
         root.minsize(920, 640)
         self.settings = Settings.load()
@@ -36,63 +41,97 @@ class Editor(HeroPages):
         self.art_key = None
         self.art = {}
         self.activity = None
-        self.path = tk.StringVar(value="拖入 .d2s 角色或 .d2i 共享箱，或使用人物模板创建新角色")
-        self.status = tk.StringVar(value="等待打开存档")
+        self.build_window()
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        self.load_art()
+        self.poll()
+
+    def build_window(self):
+        root=self.root
+        root.title(tr("暗黑破坏神 II · 本地存档编辑器"))
+        self.path = tk.StringVar(value=tr('拖入 .d2s 角色或 .d2i 共享箱，或使用人物模板创建新角色'))
+        self.status = tk.StringVar(value=tr('等待打开存档'))
         top = ttk.Frame(root, padding=14)
         top.pack(fill="x")
-        for label, action in (("打开存档", self.open), ("人物模板", self.templates), ("角色设置",self.profile), ("导出副本", self.save), ("导出分享包", self.share),
-                              ("导入本机游戏资源", self.extract),):
+        self.language_button=lang.toolbar(top,lambda k:self.run(lambda:self.switch_language(k)))
+        for label, action in ((tr('打开存档'), self.open), (tr('人物模板'), self.templates), (tr('角色设置'),self.profile), (tr('导出副本'), self.save), (tr('导出分享包'), self.share),
+                              (tr('导入本机游戏资源'), self.extract),):
             ttk.Button(top, text=label, command=lambda fn=action: self.run(fn)).pack(side="left", padx=(0, 6))
         ttk.Label(root, textvariable=self.path, padding=(16, 0, 16, 10)).pack(anchor="w")
         ttk.Label(root,textvariable=self.status,padding=(16,6),foreground="#415978").pack(side="bottom",fill="x")
         self.tabs = ttk.Notebook(root)
-        self.tabs.pack(fill="both", expand=True, padx=14)
+        self.tabs.pack(fill="both", expand=True, padx=10)
         self.gear, self.stats, self.skills = [ttk.Frame(self.tabs, padding=12) for _ in range(3)]
         self.chron,self.wps,self.quests,self.stash=[ttk.Frame(self.tabs,padding=12) for _ in range(4)]
-        for tab, label in zip((self.gear,self.chron,self.skills,self.stats,self.wps,self.quests,self.stash), ("装备与物品","编年史","技能","角色属性","传送点","任务","共享储物箱")):
+        for tab, label in zip((self.gear,self.chron,self.skills,self.stats,self.wps,self.quests,self.stash), (tr('装备与物品'),tr('编年史'),tr('技能'),tr('角色属性'),tr('传送点'),tr('任务'),tr('共享储物箱'))):
             self.tabs.add(tab, text=label)
         self.tooltip=self.tip_timer=self.hover_uid=None
         self.setup_pages()
         home=ttk.Frame(self.gear,padding=32,style="Card.TFrame")
         home.place(relx=.5,rely=.46,anchor="center",relwidth=.78)
-        ttk.Label(home,text="载入或创建角色",style="Item.TLabel").pack(pady=10)
-        ttk.Label(home,text="将 .d2s 存档拖入窗口，或选择 8 个职业、23 套配装中的一种开始编辑。",style="Card.TLabel").pack(pady=8)
+        ttk.Label(home,text=tr('载入或创建角色'),style="Item.TLabel").pack(pady=10)
+        ttk.Label(home,text=tr('将 .d2s 存档拖入窗口，或选择 8 个职业、23 套配装中的一种开始编辑。'),style="Card.TLabel").pack(pady=8)
         actions=ttk.Frame(home,style="Card.TFrame")
         actions.pack(pady=16)
-        for label,fn in [("打开角色存档",self.open),("新建 / 人物模板",self.templates),("载入共享储物箱",self.open_stash)]:
+        for label,fn in [(tr('打开角色存档'),self.open),(tr('新建 / 人物模板'),self.templates),(tr('载入共享储物箱'),self.open_stash)]:
             action_button(actions,label,lambda fn=fn:self.run(fn))
-        ttk.Label(home,text="仅在本机处理   ·   原存档保持不变   ·   编辑后请导出副本",style="Card.TLabel").pack()
-        root.protocol("WM_DELETE_WINDOW", self.close)
-        self.load_art()
-        self.poll()
+        ttk.Label(home,text=tr('仅在本机处理   ·   原存档保持不变   ·   编辑后请导出副本'),style="Card.TLabel").pack()
+
+    def switch_language(self, code):
+        import heropages, skill_help
+        if code==lang.choice:
+            return
+        lang.select(code)
+        tab=self.tabs.index('current')
+        area=self.container.get() if self.block else None
+        self.clear_hover()
+        pending={k:v.get() for k,v in self.stat_values.items()} if self.char else {}
+        points=self.skill_points.get() if self.char else None
+        for module in (heropages,skill_help,itemtext,P):
+            module.refresh_language()
+        refresh_language()
+        self.data=self.local_data()
+        for child in self.root.winfo_children():
+            child.destroy()
+        self.build_window()
+        if self.char:
+            self.refresh()
+            self.caption()
+            for key,value in pending.items():
+                self.stat_values[key].set(value)
+            self.skill_points.set(points)
+            if area and self.block:
+                self.container.set(area)
+                self.fill_gear()
+        self.tabs.select(tab)
 
     def run(self, fn):
         try:
             fn()
         except Exception as exc:
-            messagebox.showerror("操作未完成", str(exc), parent=self.root)
+            messagebox.showerror(tr('操作未完成'), str(exc), parent=self.root)
 
     def confirm_discard(self):
-        return not self.changed or messagebox.askyesno("放弃修改", "当前修改还未导出。要放弃吗？")
+        return not self.changed or messagebox.askyesno(tr('放弃修改'), tr('当前修改还未导出。要放弃吗？'))
 
     def close(self):
-        if self.confirm_discard() and (not self.stash_dirty or messagebox.askyesno("关闭","放弃尚未导出的共享箱修改？")):
+        if self.confirm_discard() and (not self.stash_dirty or messagebox.askyesno(tr('关闭'),tr('放弃尚未导出的共享箱修改？'))):
             self.root.destroy()
 
     def open(self):
-        path = filedialog.askopenfilename(filetypes=[("D2R 角色存档", "*.d2s")])
+        path = filedialog.askopenfilename(filetypes=[(tr('D2R 角色存档'), "*.d2s")])
         if path:self.load_path(path)
 
     def save(self):
         if self.char is None:
             return
         name = filedialog.asksaveasfilename(initialfile=self.char.name+".d2s", defaultextension=".d2s",
-                                            filetypes=[("D2R 角色存档", "*.d2s")])
+                                            filetypes=[(tr('D2R 角色存档'), "*.d2s")])
         if not name:
             return
         dest = Path(name).resolve()
         if (self.source and dest == self.source.resolve()) or dest.suffix.lower() != ".d2s":
-            raise ValueError("请选择一个不同路径的 .d2s 文件来导出副本。")
+            raise ValueError(tr('请选择一个不同路径的 .d2s 文件来导出副本。'))
         payload = self.char.to_bytes()
         D.D2S.parse(payload)
         with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as f:
@@ -103,7 +142,7 @@ class Editor(HeroPages):
         finally:
             tmp.unlink(missing_ok=True)
         self.changed = False
-        self.status.set(f"已导出 {dest}")
+        self.status.set(tr('已导出 {0}').format(dest))
 
     def parse_items(self):
         if self.char:
@@ -143,15 +182,15 @@ class Editor(HeroPages):
             key = gamedata.build_key(self.settings.game_dir)
             cached = gamedata.load_cache(self.settings.cache_dir, key)
             if cached and cached.get("item_tables"):
-                return gamedata.GameData(cached)
+                return lang.translate_tables(gamedata.GameData(cached))
         except gamedata.ExtractionError:
             pass
-        return gamedata.GameData()
+        return lang.translate_tables(gamedata.GameData())
 
     def extract(self):
         if self.activity or gameart.status().get("running"):
             return
-        path = filedialog.askdirectory(title="选择包含 .build.info 的 D2R 游戏安装目录")
+        path = filedialog.askdirectory(title=tr('选择包含 .build.info 的 D2R 游戏安装目录'))
         if not path:
             return
         key = gamedata.build_key(path)
@@ -165,7 +204,7 @@ class Editor(HeroPages):
                 return fallback
         if gameart.start_background(path, self.settings.cache_dir, key, tables):
             self.activity = "local"
-            self.status.set("正在读取本机游戏贴图…")
+            self.status.set(tr('正在读取本机游戏贴图…'))
 
     def poll(self):
         if self.activity == "local" and not gameart.status().get("running"):
@@ -183,7 +222,7 @@ class Editor(HeroPages):
             else:
                 self.data = data
             self.refresh_images()
-            self.status.set(status.get("error") or f"已导入 {status.get('items', 0)} 张物品图和 {status.get('skills', 0)} 个技能图标")
+            self.status.set(status.get("error") or tr('已导入 {0} 张物品图和 {1} 个技能图标').format(status.get('items', 0), status.get('skills', 0)))
         self.root.after(300, self.poll)
 
     def refresh_images(self):
@@ -202,50 +241,50 @@ class Editor(HeroPages):
             self.block = None
             self.draw_stats()
             self.draw_skills()
-            ttk.Label(self.gear, text=f"物品区无法解析：{exc}").pack(anchor="w")
+            ttk.Label(self.gear, text=tr('物品区无法解析：{0}').format(exc)).pack(anchor="w")
             return
         self.draw_stats()
         self.draw_skills()
         self.draw_gear()
-        self.status.set(f"读取成功 · {len(self.block.player)} 件角色物品，{len(self.block.merc_items)} 件佣兵物品")
+        self.status.set(tr('读取成功 · {0} 件角色物品，{1} 件佣兵物品').format(len(self.block.player), len(self.block.merc_items)))
 
     def draw_stats(self):
         self.stat_values = {}
         self.stat_read = {}
         buttons = ttk.Frame(self.stats)
         buttons.pack(fill="x", pady=(0, 12))
-        ttk.Button(buttons, text="应用属性修改", command=lambda: self.run(self.apply_stats)).pack(side="right")
-        ttk.Button(buttons, text="重置属性", command=lambda: self.run(lambda: self.reset_character(False))).pack(side="right", padx=8)
+        ttk.Button(buttons, text=tr('应用属性修改'), command=lambda: self.run(self.apply_stats)).pack(side="right")
+        ttk.Button(buttons, text=tr('重置属性'), command=lambda: self.run(lambda: self.reset_character(False))).pack(side="right", padx=8)
         panels = ttk.Frame(self.stats)
         panels.pack(fill="x")
         for i, weight in enumerate((3, 2, 1)):
             panels.columnconfigure(i, weight=weight)
         groups = [
-            ("属性与资源", tuple((name, label, sid) for name, label, sid in (
-                ("Strength","力量",0), ("Dexterity","敏捷",2), ("Vitality","体力",3), ("Energy","精力",1),
-                ("StatPoints","未分配属性点",None), ("HP","生命",7), ("MaxHP","最大生命",7),
-                ("Mana","法力",9), ("MaxMana","最大法力",9), ("Stamina","耐力",11), ("MaxStamina","最大耐力",11),
-                ("Level","等级",None), ("Gold","随身金币",None), ("StashedGold","储物箱金币",None)))),
-            ("抗性与速度", tuple((None,label,sid) for sid,label in (
-                (39,"火焰抗性"),(41,"闪电抗性"),(43,"冰冷抗性"),(45,"毒素抗性"),
-                (105,"快速施法"),(99,"快速打击恢复"),(102,"快速格挡"),(93,"攻击速度"),(96,"跑步／行走速度")))),
-            ("寻获加成", ((None,"魔法物品寻获率",80),(None,"额外金币",79))),
+            (tr('属性与资源'), tuple((name, label, sid) for name, label, sid in (
+                ("Strength",tr('力量'),0), ("Dexterity",tr('敏捷'),2), ("Vitality",tr('体力'),3), ("Energy",tr('精力'),1),
+                ("StatPoints",tr('未分配属性点'),None), ("HP",tr('生命'),7), ("MaxHP",tr('最大生命'),7),
+                ("Mana",tr('法力'),9), ("MaxMana",tr('最大法力'),9), ("Stamina",tr('耐力'),11), ("MaxStamina",tr('最大耐力'),11),
+                ("Level",tr('等级'),None), ("Gold",tr('随身金币'),None), ("StashedGold",tr('储物箱金币'),None)))),
+            (tr('抗性与速度'), tuple((None,label,sid) for sid,label in (
+                (39,tr('火焰抗性')),(41,tr('闪电抗性')),(43,tr('冰冷抗性')),(45,tr('毒素抗性')),
+                (105,tr('快速施法')),(99,tr('快速打击恢复')),(102,tr('快速格挡')),(93,tr('攻击速度')),(96,tr('跑步／行走速度'))))),
+            (tr('寻获加成'), ((None,tr('魔法物品寻获率'),80),(None,tr('额外金币'),79))),
         ]
         for col, (title, rows) in enumerate(groups):
             card = ttk.Labelframe(panels, text=title, padding=10)
             card.grid(row=0, column=col, sticky="new", padx=(0, 10 if col < 2 else 0))
             card.columnconfigure(0, weight=1)
-            headers = ("属性", "基础", "装备", "任务", "合计") if col == 0 else (
-                ("属性", "装备", "任务", "合计") if col == 1 else ("属性", "合计"))
+            headers = (tr('属性'), tr('基础'), tr('装备'), tr('任务'), tr('合计')) if col == 0 else (
+                (tr('属性'), tr('装备'), tr('任务'), tr('合计')) if col == 1 else (tr('属性'), tr('合计')))
             for j, label in enumerate(headers):
                 ttk.Label(card, text=label).grid(row=0, column=j, sticky="w", padx=4, pady=(0, 5))
             for i, (name,label,sid) in enumerate(rows, 1):
                 stat_label=ttk.Label(card,text=label)
                 stat_label.grid(row=i,column=0,sticky="w",padx=4,pady=3)
                 def stat_info(_,title=label,key=name or sid,stat=name):
-                    lines=[STAT_HELP.get(key,"减少受到的"+title[:-2]+"伤害。此处未扣除难度惩罚。")]
-                    if stat:lines.append("编辑基础值后点击「应用属性修改」。")
-                    else:lines.append("此处按装备、护身符及任务的直接加成估算。")
+                    lines=[skill_help.STAT_HELP.get(key,tr('减少受到的')+title+tr('伤害。此处未扣除难度惩罚。'))]
+                    if stat:lines.append(tr('编辑基础值后点击「应用属性修改」。'))
+                    else:lines.append(tr('此处按装备、护身符及任务的直接加成估算。'))
                     return title,lines,None
                 self.bind_help(stat_label,lambda e:True,stat_info)
                 if name:
@@ -268,7 +307,7 @@ class Editor(HeroPages):
                     label_widget.grid(row=i,column=j,padx=3,sticky="e")
                     values.append(label_widget)
                 self.stat_read[name or sid] = (sid, values)
-        ttk.Label(buttons,text="Shift + 点击箭头可一次调整 5 点").pack(side="left")
+        ttk.Label(buttons,text=tr('Shift + 点击箭头可一次调整 5 点')).pack(side="left")
         self.update_stat_totals()
         for var in self.stat_values.values():
             var.trace_add("write", lambda *_: self.update_stat_totals())
@@ -329,8 +368,8 @@ class Editor(HeroPages):
         draw()
 
     def reset_character(self, skills):
-        title = "技能" if skills else "属性"
-        if not messagebox.askyesno(f"重置{title}", f"将{title}恢复至职业初始状态并返还点数？", parent=self.root):
+        title = tr('技能') if skills else tr('属性')
+        if not messagebox.askyesno(tr('重置{0}').format(title), tr('将{0}恢复至职业初始状态并返还点数？').format(title), parent=self.root):
             return
         clone = D.D2S.parse(self.char.to_bytes())
         (rules.reset_skills if skills else rules.reset_stats)(clone, self.data)
@@ -343,16 +382,16 @@ class Editor(HeroPages):
         self.skill_rows = self.data.class_skills(self.char.class_name)
         top = ttk.Frame(self.skills)
         top.pack(fill="x", pady=(0, 8))
-        ttk.Label(top, text="未分配技能点").pack(side="left")
+        ttk.Label(top, text=tr('未分配技能点')).pack(side="left")
         self.skill_points = tk.StringVar(value=str(self.char.get_stat("SkillPoints")))
         ttk.Spinbox(top, from_=0, to=255, textvariable=self.skill_points, width=5).pack(side="left", padx=6)
         self.skill_summary = ttk.Label(top)
         self.skill_summary.pack(side="left", padx=8)
-        ttk.Button(top, text="应用点数", command=lambda: self.run(self.apply_skill_points)).pack(side="left")
-        ttk.Button(top, text="重置技能", command=lambda: self.run(lambda: self.reset_character(True))).pack(side="right")
+        ttk.Button(top, text=tr('应用点数'), command=lambda: self.run(self.apply_skill_points)).pack(side="left")
+        ttk.Button(top, text=tr('重置技能'), command=lambda: self.run(lambda: self.reset_character(True))).pack(side="right")
         self.skill_canvas = tk.Canvas(self.skills, background="#ffffff", highlightthickness=0, height=450)
         self.skill_canvas.bind("<Configure>", lambda event: self.show_skill_image())
-        ttk.Label(top,text='左键 +1　右键 −1　按住 Shift 每次调整 20 级',foreground='#415978').pack(side='left',padx=10)
+        ttk.Label(top,text=tr('左键 +1\u3000右键 −1\u3000按住 Shift 每次调整 20 级'),foreground='#415978').pack(side='left',padx=10)
         self.skill_canvas.pack(fill="both",expand=True)
         self.bind_help(self.skill_canvas,self.skill_at,self.skill_info)
         self.skill_index = None
@@ -361,7 +400,7 @@ class Editor(HeroPages):
 
     def update_skill_summary(self):
         earned = rules.earned_points(self.char, self.data)
-        self.skill_summary.configure(text=f"等级点 {earned['level_skill']} · 任务点 {earned['quest_skill']} · 已用 {sum(self.char.skills)}")
+        self.skill_summary.configure(text=tr('等级点 {0} · 任务点 {1} · 已用 {2}').format(earned['level_skill'], earned['quest_skill'], sum(self.char.skills)))
 
     def skill_icon(self,sk,limit):
         image=self.image('skills',sk['id'],limit,limit)
@@ -411,9 +450,9 @@ class Editor(HeroPages):
             canvas.create_rectangle(left+4,2,left+panel-4,height-4,fill='#f6f9fd',outline='#d5e0eb')
             canvas.create_rectangle(left+5,3,left+panel-5,38,fill='#eaf2fc',outline='')
             title=itemtext.tree_label(tabs,cls*8+tree)
-            if cls==7:title='术士 · '+('恶魔','邪术','混沌')[tree]
-            if cls==3 and tree==0:title='圣骑士 · 战斗技能'
-            canvas.create_text(left+panel/2,20,text=title,fill='#1e4671',font=('Microsoft YaHei UI',11,'bold'))
+            if cls==7 and not lang.pack:title=tr('术士 · ')+(tr('恶魔'),tr('邪术'),tr('混沌'))[tree]
+            if cls==3 and tree==0 and not lang.pack:title=tr('圣骑士 · 战斗技能')
+            canvas.create_text(left+panel/2,20,text=title,width=panel-22,justify="center",fill='#1e4671',font=('Microsoft YaHei UI',11,'bold'))
             for sk in self.skill_rows:
                 if sk['tree']==tree:
                     positions[sk['i']]=(left+12+(panel-24)*(sk['col']-.5)/3,44+stride*(sk['row']-.5))
@@ -437,7 +476,7 @@ class Editor(HeroPages):
             image=self.skill_icon(sk,36 if half>=28 else 24 if half>=21 else 18)
             canvas.create_image(x,y-9,image=image,tags=tag)
             canvas.create_text(x,y+half-12,text=name,fill='#153f72' if n else '#273d52',
-                               font=('Microsoft YaHei UI',-min(14,int((edge*2-5)/max(len(name),1))),'bold' if n else 'normal'),tags=tag)
+                               font=('Microsoft YaHei UI',-max(10,min(14,int((edge*2-5)/max(len(name)*(.56 if name.isascii() else 1),1)))),'bold' if n else 'normal'),tags=tag)
             bx=x+edge-13
             by=y-half+11
             canvas.create_oval(bx-11,by-10,bx+11,by+10,fill='#175da9' if n else '#edf2f8',outline='',tags=tag)
@@ -451,7 +490,7 @@ class Editor(HeroPages):
         new=max(0,min(rules.SKILL_MAX,old+step*(20 if boost else 1)))
         if old==new:return
         points=int(self.skill_points.get())
-        if not 0<=points<=255:raise ValueError('未分配技能点应在 0 至 255 之间。')
+        if not 0<=points<=255:raise ValueError(tr('未分配技能点应在 0 至 255 之间。'))
         levels=list(self.char.skills)
         levels[i]=new
         rules.set_skills(self.char,self.data,levels,auto_points=False)
@@ -463,8 +502,8 @@ class Editor(HeroPages):
         self.show_skill_image()
         self.dirty()
         name=itemtext.skill_label(self.data.item_tables,self.skill_rows[i]['id'])
-        note=' · 超出剩余点数，已按自定义等级编辑' if left<0 else ' · 技能点已达上限' if left>255 else ''
-        self.status.set(f'{name}   {old} → {new} 级   ·   未分配 {self.skill_points.get()} 点{note}   ·   导出副本后保存')
+        note=tr(' · 超出剩余点数，已按自定义等级编辑') if left<0 else tr(' · 技能点已达上限') if left>255 else ''
+        self.status.set(tr('{0}   {1} → {2} 级   ·   未分配 {3} 点{4}   ·   导出副本后保存').format(name, old, new, self.skill_points.get(), note))
 
     def apply_skill_points(self):
         self.clear_hover()
@@ -479,9 +518,9 @@ class Editor(HeroPages):
         names={data[str(s['id'])]['k']:itemtext.skill_label(t,s['id']) for s in self.skill_rows}
         req=[names.get(x,x) for x in data[str(sid)].get('req',[])]
         n=self.char.skills[i]
-        lines=[HELP[sid],f"当前 {n} 级   ·   需求角色等级 {sk['rl']}",'前置技能：'+('、'.join(req) or '无')]
-        if n>20:lines.append('已超过常规技能上限 20 级')
-        lines.extend(['左键 +1   ·   右键 −1','Shift + 左键 +20   ·   Shift + 右键 −20'])
+        lines=[lang.pack.get('help',{}).get(str(sid)) or skill_help.HELP[sid],tr('当前 {0} 级   ·   需求角色等级 {1}').format(n, sk['rl']),tr('前置技能：')+((', ' if lang.active=='en' else '、').join(req) or tr('无'))]
+        if n>20:lines.append(tr('已超过常规技能上限 20 级'))
+        lines.extend([tr('左键 +1   ·   右键 −1'),tr('Shift + 左键 +20   ·   Shift + 右键 −20')])
         return itemtext.skill_label(t,sid),lines,None
 
     def bind_help(self,widget,identify,describe):
@@ -513,27 +552,27 @@ class Editor(HeroPages):
         q=(7,5,10)[kind]
         lines=[]
         if kind==2:
-            lines.append('符文顺序：'+' → '.join(row['rune_names']))
+            lines.append(tr('符文顺序：')+' → '.join(row['rune_names']))
         else:
-            lines.append('底材：'+row['base'])
-            if row.get('set'):lines.append('所属套装：'+row['set'])
-            if row.get('rl'):lines.append(f"需求等级：{row['rl']}")
-        lines.append('未收集' if source=='—' else source+(' · '+stamp if stamp!='—' else ''))
+            lines.append(tr('底材：')+row['base'])
+            if row.get('set'):lines.append(tr('所属套装：')+row['set'])
+            if row.get('rl'):lines.append(tr('需求等级：{0}').format(row['rl']))
+        lines.append(tr('未收集') if source=='—' else source+(' · '+stamp if stamp!='—' else ''))
         if actual:
             _,detail=self.tooltip_lines(actual)
-            lines+=['当前持有物品的属性',*detail]
+            lines+=[tr('当前持有物品的属性'),*detail]
         else:
             try:
                 if kind==2:
                     bases=G.runeword_bases(t,row['id'])
                     if not bases:raise ValueError()
                     base=bases[0]['code']
-                    lines.append('示例底材：'+t.name(base))
+                    lines.append(tr('示例底材：')+t.name(base))
                     example=G.build_runeword(t,row['id'],base)
                 else:
                     example=(G.build_unique if kind==0 else G.build_set)(t,row['id'])
                 _,detail=self.tooltip_lines(example)
-                lines+=['示例属性（按最高值预览）',*detail]
+                lines+=[tr('示例属性（按最高值预览）'),*detail]
             except (ValueError,KeyError,IndexError):
                 info=(t.unique,t.setitem,t.runeword)[kind](row['id']) or {}
                 details=[]
@@ -542,18 +581,18 @@ class Editor(HeroPages):
                         props,_=G.props_from_rows(t,[prop],G.Roll())
                         details.extend(itemtext.prop_lines(t,props,self.data.t.get('skill_tabs')))
                     except (ValueError,KeyError,IndexError):continue
-                lines+=['部分示例属性',*details] if details else ['暂无可预览的词条']
+                lines+=[tr('部分示例属性'),*details] if details else [tr('暂无可预览的词条')]
         return row['n'],lines,q
 
 
     def draw_gear(self):
-        ttk.Label(self.gear, text="单击物品编辑 · 右键空格添加 · 悬停查看详情").pack(anchor="e", pady=(0, 6))
+        ttk.Label(self.gear, text=tr('单击物品编辑 · 右键空格添加 · 悬停查看详情')).pack(anchor="e", pady=(0, 6))
         left = ttk.Frame(self.gear)
         left.pack(fill="both", expand=True)
         switcher = ttk.Frame(left)
         switcher.pack(fill="x", pady=(0, 8))
         self.container = tk.StringVar(value="overview")
-        for key, title in (("overview", "总览"), ("character", "角色装备"), ("stash", "个人储物箱"), ("extras", "方块与佣兵")):
+        for key, title in (("overview", tr('总览')), ("character", tr('角色装备')), ("stash", tr('个人储物箱')), ("extras", tr('方块与佣兵'))):
             ttk.Radiobutton(switcher, text=title, value=key, variable=self.container,
                             command=self.paint_gear, style="Container.TRadiobutton").pack(side="left", padx=(0, 14))
         self.canvas = tk.Canvas(left, background="#ffffff", highlightthickness=0, width=540, height=500)
@@ -640,38 +679,38 @@ class Editor(HeroPages):
 
         def draw_extras(origin, stacked=False):
             belt = [it for it in player if it.mode == I.MODE_BELT]
-            grid(belt, origin, 12, 4, 4, "腰带", belt=True)
+            grid(belt, origin, 12, 4, 4, tr('腰带'), belt=True)
             cube_y = 45+4*cell if stacked else 12
             cube_x = origin if stacked else origin+5*cell
             if self.block.has_cube():
-                grid(stored(I.PAGE_CUBE), cube_x, cube_y, 3, 4, "赫拉迪克方块", I.PAGE_CUBE)
+                grid(stored(I.PAGE_CUBE), cube_x, cube_y, 3, 4, tr('赫拉迪克方块'), I.PAGE_CUBE)
             else:
-                label(cube_x, cube_y, "无方块")
+                label(cube_x, cube_y, tr('无方块'))
             merc_y = 78+8*cell if stacked else 48+4*cell
-            label(origin, merc_y, "佣兵装备")
+            label(origin, merc_y, tr('佣兵装备'))
             if self.block.merc_items:
-                layout = ((1,0,0,2,1,"头部"), (4,2,0,2,3,"武器"),
-                          (3,0,1,2,2,"护甲"), (5,0,3,2,1,"副手"))
+                layout = ((1,0,0,2,1,tr('头部')), (4,2,0,2,3,tr('武器')),
+                          (3,0,1,2,2,tr('护甲')), (5,0,3,2,1,tr('副手')))
                 slots(self.block.merc_items, layout, origin, merc_y+24)
             else:
-                label(origin, merc_y+24, "暂无装备")
+                label(origin, merc_y+24, tr('暂无装备'))
 
         def draw_character(origin):
-            label(origin, 10, "当前装备")
-            label(origin+8*cell, 10, "备用武器")
-            slots(player, ((1,3,0,2,2,"头部"), (2,5,1,1,1,"项链"), (4,0,1,2,4,"主手"),
-                  (3,3,2,2,3,"护甲"), (5,6,1,2,4,"副手"), (10,0,5,2,1,"手套"),
-                  (9,6,5,2,1,"鞋子"), (6,2,5,1,1,"戒指"), (8,3,5,2,1,"腰带"),
-                  (7,5,5,1,1,"戒指"), (11,8,0,2,3,"备用主手"), (12,8,3,2,3,"备用副手")), origin, 34)
-            grid(stored(I.PAGE_INVENTORY), origin, 44+6*cell, 10, 4, "随身物品栏", I.PAGE_INVENTORY)
+            label(origin, 10, tr('当前装备'))
+            label(origin+8*cell, 10, tr('备用武器'))
+            slots(player, ((1,3,0,2,2,tr('头部')), (2,5,1,1,1,tr('项链')), (4,0,1,2,4,tr('主手')),
+                  (3,3,2,2,3,tr('护甲')), (5,6,1,2,4,tr('副手')), (10,0,5,2,1,tr('手套')),
+                  (9,6,5,2,1,tr('鞋子')), (6,2,5,1,1,tr('戒指')), (8,3,5,2,1,tr('腰带')),
+                  (7,5,5,1,1,tr('戒指')), (11,8,0,2,3,tr('备用主手')), (12,8,3,2,3,tr('备用副手'))), origin, 34)
+            grid(stored(I.PAGE_INVENTORY), origin, 44+6*cell, 10, 4, tr('随身物品栏'), I.PAGE_INVENTORY)
 
         if view == "overview":
             left = max(8, (width - 24*cell - 33) // 2)
             draw_character(left)
             draw_extras(left+10*cell+16, stacked=True)
-            grid(stored(I.PAGE_STASH), left+14*cell+33, 12, 10, 10, "个人储物箱", I.PAGE_STASH)
+            grid(stored(I.PAGE_STASH), left+14*cell+33, 12, 10, 10, tr('个人储物箱'), I.PAGE_STASH)
         elif view == "stash":
-            grid(stored(I.PAGE_STASH), origin, 12, 10, 10, "个人储物箱", I.PAGE_STASH)
+            grid(stored(I.PAGE_STASH), origin, 12, 10, 10, tr('个人储物箱'), I.PAGE_STASH)
         elif view == "extras":
             draw_extras(origin)
         else:
@@ -739,7 +778,7 @@ class Editor(HeroPages):
         deleted, touched, edited = (), (), ()
         focus = item
         if op == "delete":
-            if not messagebox.askyesno("删除物品", "从编辑中的副本删除这件物品？",
+            if not messagebox.askyesno(tr('删除物品'), tr('从编辑中的副本删除这件物品？'),
                                        parent=self.root.grab_current() or self.root):
                 return
             fresh.delete(uid)
@@ -751,7 +790,7 @@ class Editor(HeroPages):
                     new = G.set_props(table, new, props, allow_any=True)
                 if runeword is not None and runeword != item.rw_props:
                     if not item.runeword:
-                        raise ValueError("这件装备没有符文之语词条区。")
+                        raise ValueError(tr('这件装备没有符文之语词条区。'))
                     for sid, param, values in runeword:
                         G.validate_stat(table, sid, param, values)
                     new = I.reencode(table, new.copy(rw_props=sorted(runeword, key=lambda stat: stat[0])))
@@ -848,15 +887,15 @@ class Editor(HeroPages):
         title, base = itemtext.item_name(table, item)
         lines = [base] if base else []
         if item.defense is not None:
-            lines.append(f"防御 {item.defense}")
+            lines.append(tr('防御 {0}').format(item.defense))
         if item.dur is not None:
-            lines.append(f"耐久 {item.dur} / {item.max_dur}")
+            lines.append(tr('耐久 {0} / {1}').format(item.dur, item.max_dur))
         if item.quantity is not None:
-            lines.append(f"数量 {item.quantity}")
+            lines.append(tr('数量 {0}').format(item.quantity))
         if item.ethereal:
-            lines.append("无形")
+            lines.append(tr('无形'))
         if item.sockets:
-            lines.append(f"镶孔 {len(item.children)} / {item.sockets}")
+            lines.append(tr('镶孔 {0} / {1}').format(len(item.children), item.sockets))
             lines.extend(itemtext.item_name(table, child)[0] for child in item.children)
         lines.extend(itemtext.prop_lines(table, item.props + (item.rw_props or []), self.data.t.get("skill_tabs")))
         return title, lines
@@ -896,7 +935,7 @@ class Editor(HeroPages):
         color = P.color(quality) if quality is not None else P.BLUE
         frame.configure(highlightbackground=color)
         tk.Label(frame, text=title, background="white", foreground=color, wraplength=340,font=("Microsoft YaHei UI",11,"bold")).pack()
-        if quality is not None:tk.Label(frame,text=P.LABELS.get(quality,"普通"),background="white",foreground=color).pack(pady=(1,4))
+        if quality is not None:tk.Label(frame,text=P.LABELS.get(quality,tr('普通')),background="white",foreground=color).pack(pady=(1,4))
         if lines:
             tk.Label(frame, text="\n".join(lines), background="white", foreground=color, wraplength=340).pack()
         window.update_idletasks()
@@ -914,19 +953,21 @@ class Editor(HeroPages):
         self.caption()
         self.changed = True
         self.update_stat_totals()
-        self.status.set("修改已应用 · 点「导出副本」写入 .d2s")
+        self.status.set(tr('修改已应用 · 点「导出副本」写入 .d2s'))
 
 
 
 class ItemCatalog:
-    KINDS = {"全部": None, "基础物品": "base", "符文": "rune", "暗金": "unique", "套装": "set", "符文之语": "runeword"}
+    @property
+    def KINDS(self):
+        return {tr('全部'): None, tr('基础物品'): "base", tr('符文'): "rune", tr('暗金'): "unique", tr('套装'): "set", tr('符文之语'): "runeword"}
 
     def __init__(self, editor, page, x, y):
         self.editor, self.page, self.x, self.y = editor, page, x, y
         self.table = editor.data.item_tables
         self.window = tk.Toplevel(editor.root)
         self.window.withdraw()
-        self.window.title("添加物品")
+        self.window.title(tr('添加物品'))
         self.window.transient(editor.root)
         self.entries = self.catalog()
         self.previews = {}
@@ -934,23 +975,23 @@ class ItemCatalog:
         self.hover_job = None
         frame = ttk.Frame(self.window, padding=16)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text=f"添加物品   ·   第 {x+1} 列，第 {y+1} 行", style="Heading.TLabel").pack(anchor="w")
+        ttk.Label(frame, text=tr('添加物品   ·   第 {0} 列，第 {1} 行').format(x + 1, y + 1), style="Heading.TLabel").pack(anchor="w")
         filters = ttk.Frame(frame)
         filters.pack(fill="x", pady=12)
         self.query = tk.StringVar()
-        self.kind = tk.StringVar(value="全部")
-        ttk.Label(filters, text="名称或代码").pack(side="left", padx=(0, 8))
+        self.kind = tk.StringVar(value=tr('全部'))
+        ttk.Label(filters, text=tr('名称或代码')).pack(side="left", padx=(0, 8))
         search = ttk.Entry(filters, textvariable=self.query)
         search.pack(side="left", fill="x", expand=True)
-        ttk.Label(filters, text="类型").pack(side="left", padx=(16, 8))
-        kind = ttk.Combobox(filters, textvariable=self.kind, values=list(self.KINDS), state="readonly", width=12)
+        ttk.Label(filters, text=tr('类型')).pack(side="left", padx=(16, 8))
+        kind = ttk.Combobox(filters, textvariable=self.kind, values=list(self.KINDS), state="readonly", width=16)
         kind.pack(side="left")
 
         footer = ttk.Frame(frame)
         footer.pack(side="bottom", fill="x", pady=(12, 0))
-        ttk.Button(footer, text="取消", command=self.window.destroy).pack(side="right")
-        action_button(footer,"导入单件 .d2i",lambda:editor.run(lambda:editor.import_item(self)),"right")
-        self.add_button = ttk.Button(footer, text="添加物品", command=lambda: editor.run(self.add))
+        ttk.Button(footer, text=tr('取消'), command=self.window.destroy).pack(side="right")
+        action_button(footer,tr('导入单件 .d2i'),lambda:editor.run(lambda:editor.import_item(self)),"right")
+        self.add_button = ttk.Button(footer, text=tr('添加物品'), command=lambda: editor.run(self.add))
         self.add_button.pack(side="right", padx=8)
         self.count = ttk.Label(footer)
         self.count.pack(side="left")
@@ -962,8 +1003,8 @@ class ItemCatalog:
         body.add(preview, weight=2)
         self.rows = ttk.Treeview(list_area, columns=("type",), show="tree headings", selectmode="browse")
         for q,col in P.COLORS.items():self.rows.tag_configure(str(q),foreground=col)
-        self.rows.heading("#0", text="物品")
-        self.rows.heading("type", text="类别")
+        self.rows.heading("#0", text=tr('物品'))
+        self.rows.heading("type", text=tr('类别'))
         self.rows.column("type", width=95, stretch=False)
         scroll = ttk.Scrollbar(list_area, command=self.rows.yview)
         self.rows.configure(yscrollcommand=scroll.set)
@@ -1003,7 +1044,7 @@ class ItemCatalog:
         entries = [dict(kind="rune" if len(code) == 3 and code[0] == "r" and code[1:].isdigit() else "base",
                         n=t.name(code), code=code)
                    for code in t.items if I.addable(t, code)[0]]
-        entries.extend(dict(kind="base", n=t.name(code) + "（魔法）", code=code, magic=True)
+        entries.extend(dict(kind="base", n=t.name(code) + tr('（魔法）'), code=code, magic=True)
                        for code in t.items if t.get(code)["sp"]
                        and any(t.is_a(code, kind) for kind in ("char", "jewl", "amul", "ring")))
         for options in (G.unique_options(t), G.set_options(t)):
@@ -1024,7 +1065,7 @@ class ItemCatalog:
                 label = next(name for name, key in self.KINDS.items() if key == row["kind"])
                 self.rows.insert("", "end", iid=str(i), text=row["n"], values=(label,),tags=(str(P.category(row)),))
         visible = self.rows.get_children()
-        self.count.configure(text=f"{len(visible)} 项 · 选中后查看所需空间")
+        self.count.configure(text=tr('{0} 项 · 选中后查看所需空间').format(len(visible)))
         if visible:
             self.rows.selection_set(visible[0])
         self.show_entry()
@@ -1035,7 +1076,7 @@ class ItemCatalog:
 
     def show_entry(self):
         row = self.selected()
-        self.name.configure(text=row["n"] if row else "没有匹配的物品")
+        self.name.configure(text=row["n"] if row else tr('没有匹配的物品'))
         self.base.pack_forget()
         if row and row.get("bases"):
             self.base.configure(values=[base["n"] for base in row["bases"]])
@@ -1049,15 +1090,15 @@ class ItemCatalog:
     def describe(self, row, code):
         lines = []
         if meta := self.table.get(code):
-            lines.append(f"{self.table.name(code)} · {code} · {meta['w']} × {meta['h']} 格")
+            lines.append(tr('{0} · {1} · {2} × {3} 格').format(self.table.name(code), code, meta['w'], meta['h']))
         if row.get("set"):
-            lines.append(f"所属套装：{row['set']}")
+            lines.append(tr('所属套装：{0}').format(row['set']))
         if row.get("rune_names"):
-            lines.append("符文顺序：" + " → ".join(row["rune_names"]))
+            lines.append(tr('符文顺序：') + " → ".join(row["rune_names"]))
         if row.get("rl"):
-            lines.append(f"需求等级：{row['rl']}")
+            lines.append(tr('需求等级：{0}').format(row['rl']))
         if not row.get("ok", True) or not code:
-            return lines + ["当前数据无法创建此物品。"], None
+            return lines + [tr('当前数据无法创建此物品。')], None
         key = (row["kind"], row.get("id"), code, row.get("magic"))
         if key not in self.previews:
             try:
@@ -1066,10 +1107,10 @@ class ItemCatalog:
                 self.previews[key] = str(exc)
         item = self.previews[key]
         if isinstance(item, str):
-            return lines + [f"无法生成：{item}"], None
+            return lines + [tr('无法生成：{0}').format(item)], None
         _, props = self.editor.tooltip_lines(item)
         bonuses = self.table.ext.get("gems", {}).get(code, {})
-        for context, label in (("weapon", "武器镶嵌"), ("helm", "护甲／头盔镶嵌"), ("shield", "盾牌镶嵌")):
+        for context, label in (("weapon", tr('武器镶嵌')), ("helm", tr('护甲／头盔镶嵌')), ("shield", tr('盾牌镶嵌'))):
             if context in bonuses:
                 try:
                     socket_props, _ = G.props_from_rows(self.table, bonuses[context], G.Roll())
@@ -1089,7 +1130,7 @@ class ItemCatalog:
         self.details.configure(foreground=tint)
         fits = bool(item and self.fits(code))
         self.add_button.configure(state="normal" if fits else "disabled")
-        self.info.configure(text="当前格可放入" if fits else "当前格放不下或物品暂不可创建" if row else "")
+        self.info.configure(text=tr('当前格可放入') if fits else tr('当前格放不下或物品暂不可创建') if row else "")
         self.preview_image = self.editor.item_icon(item, 100, 105) if item else (
             self.editor.item_image(code, 100, 105) if code else "")
         self.art.configure(image=self.preview_image)
@@ -1134,7 +1175,7 @@ class ItemCatalog:
             else:
                 suffixes = [row for row in G.affix_options(self.table, code, "suffix") if row["ok"]]
                 if not suffixes:
-                    raise ValueError("找不到此底材可用的魔法词缀。")
+                    raise ValueError(tr('找不到此底材可用的魔法词缀。'))
                 item = G.build_magic(self.table, code, suffix=suffixes[0]["id"])
         else:
             item = I.build_item(self.table, code)
@@ -1155,9 +1196,9 @@ class PropertyEditor:
         self.item = item
         self.table = editor.data.item_tables
         self.skill_tabs = editor.data.t.get("skill_tabs")
-        self.groups = {"装备词条": list(item.props)}
+        self.groups = {tr('装备词条'): list(item.props)}
         if item.runeword:
-            self.groups["符文之语词条"] = list(item.rw_props or [])
+            self.groups[tr('符文之语词条')] = list(item.rw_props or [])
         self.options = {option["id"]: itemtext.stat_label(self.table, option["id"]) for option in G.editable_stats(self.table)
                         if option["id"] != 511}
         for group in self.groups.values():
@@ -1167,7 +1208,7 @@ class PropertyEditor:
         self.index = None
 
         self.window = tk.Toplevel(editor.root)
-        self.window.title("物品编辑")
+        self.window.title(tr('物品编辑'))
         self.window.withdraw()
         self.window.minsize(690, 450)
         self.window.transient(editor.root)
@@ -1177,59 +1218,59 @@ class PropertyEditor:
         title = itemtext.item_name(self.table, item)[0]
         header = ttk.Frame(outer)
         header.pack(fill="x", pady=(0, 12))
-        self.heading=ttk.Label(header,text=title,style="Heading.TLabel",foreground=P.color(P.quality(item)))
+        self.heading=ttk.Label(header,text=title,wraplength=305,style="Heading.TLabel",foreground=P.color(P.quality(item)))
         self.heading.pack(side="left")
-        ttk.Button(header, text="应用", state="normal" if item.exact else "disabled",
+        ttk.Button(header, text=tr('应用'), state="normal" if item.exact else "disabled",
                    command=lambda: editor.run(self.apply)).pack(side="right")
-        ttk.Button(header, text="取消", command=self.window.destroy).pack(side="right", padx=6)
+        ttk.Button(header, text=tr('取消'), command=self.window.destroy).pack(side="right", padx=6)
         def act(op):
             if editor.edit_item(op, page=PAGES[destination.get()]):
                 self.window.destroy()
-        for label, op in (("删除物品", "delete"), ("复制", "copy")):
+        for label, op in ((tr('删除物品'), "delete"), (tr('复制'), "copy")):
             enabled = op != "copy" or item.exact
             ttk.Button(header, text=label, state="normal" if enabled else "disabled",
                        command=lambda op=op: editor.run(lambda: act(op))).pack(side="right", padx=3)
 
         footer = ttk.Frame(outer)
         footer.pack(side="bottom", fill="x", pady=(10, 0))
-        action_button(footer,"导出单件 .d2i",lambda:editor.run(lambda:editor.export_item(item)),"right")
+        action_button(footer,tr('导出单件 .d2i'),lambda:editor.run(lambda:editor.export_item(item)),"right")
         if editor.sections:
-            action_button(footer,"复制到共享箱",lambda:editor.run(lambda:editor.copy_shared(item)),"right")
-        destination = ttk.Combobox(footer, values=list(PAGES), state="readonly", width=14)
+            action_button(footer,tr('复制到共享箱'),lambda:editor.run(lambda:editor.copy_shared(item)),"right")
+        destination = ttk.Combobox(footer, values=list(PAGES), state="readonly", width=20)
         destination.current(1)
-        ttk.Label(footer, text="目标位置").pack(side="left", padx=(0, 5))
+        ttk.Label(footer, text=tr('目标位置')).pack(side="left", padx=(0, 5))
         destination.pack(side="left")
-        ttk.Button(footer, text="移动", state="normal" if item.mode == I.MODE_STORED else "disabled",
+        ttk.Button(footer, text=tr('移动'), state="normal" if item.mode == I.MODE_STORED else "disabled",
                    command=lambda: editor.run(lambda: act("move"))).pack(side="left", padx=6)
 
         self.identified = tk.BooleanVar(value=bool(item.flags & I.F_IDENTIFIED))
         self.gfx = item.gfx
         self.sockets = self.ethereal = None
         if not editor.can_edit(item):
-            ttk.Checkbutton(outer, text="已鉴定", variable=self.identified,
+            ttk.Checkbutton(outer, text=tr('已鉴定'), variable=self.identified,
                             state="normal" if item.exact else "disabled").pack(anchor="w")
             ttk.Label(outer, image=editor.item_icon(item, 100, 135)).pack(pady=10)
             _, lines = editor.tooltip_lines(item)
-            ttk.Label(outer, text="\n".join(lines) or "无额外词条", foreground=P.color(P.quality(item)),justify="left", wraplength=420).pack()
-            editor.center_dialog(self.window, 650, 420)
+            ttk.Label(outer, text="\n".join(lines) or tr('无额外词条'), foreground=P.color(P.quality(item)),justify="left", wraplength=420).pack()
+            editor.center_dialog(self.window, 790, 460)
             return
         setup = ttk.Frame(outer)
         setup.pack(fill="x", pady=(0, 10))
-        basic = ttk.Labelframe(setup, text="基础物品与外观", padding=8)
+        basic = ttk.Labelframe(setup, text=tr('基础物品与外观'), padding=8)
         basic.pack(side="left", fill="both", expand=True, padx=(0, 8))
-        quality = ttk.Labelframe(setup, text="品质与词缀", padding=8)
+        quality = ttk.Labelframe(setup, text=tr('品质与词缀'), padding=8)
         quality.pack(side="left", fill="both", expand=True)
         ttk.Label(basic, text=f"{self.table.name(item.code)} · {item.code}").pack(anchor="w")
         flags = ttk.Frame(basic)
         flags.pack(fill="x", pady=(5, 0))
-        ttk.Checkbutton(flags, text="已鉴定", variable=self.identified,
+        ttk.Checkbutton(flags, text=tr('已鉴定'), variable=self.identified,
                         command=self.refresh_card).pack(side="left", padx=(0, 8))
         if self.table.get(item.code)["c"] in ("armor", "weapon"):
             self.sockets = tk.StringVar(value=str(item.sockets or 0))
             self.ethereal = tk.BooleanVar(value=item.ethereal)
-            ttk.Label(flags, text="镶孔数").pack(side="left")
+            ttk.Label(flags, text=tr('镶孔数')).pack(side="left")
             ttk.Spinbox(flags, from_=0, to=6, width=4, textvariable=self.sockets).pack(side="left", padx=5)
-            ttk.Checkbutton(flags, text="无形", variable=self.ethereal,
+            ttk.Checkbutton(flags, text=tr('无形'), variable=self.ethereal,
                             command=self.refresh_card).pack(side="left", padx=5)
             self.sockets.trace_add("write", lambda *_: self.refresh_card())
         styles = [n for n in range(8) if f"{item.code}:{n}" in editor.bundled_art]
@@ -1237,7 +1278,7 @@ class PropertyEditor:
         if item.gfx is not None and styles and item.quality not in (5, 7):
             gallery = ttk.Frame(basic)
             gallery.pack(fill="x", pady=(5, 0))
-            ttk.Label(gallery, text="外观").pack(side="left", padx=(0, 5))
+            ttk.Label(gallery, text=tr('外观')).pack(side="left", padx=(0, 5))
             for n in styles:
                 image = editor.item_image(item.code, 29, 29, n)
                 button = ttk.Button(gallery, image=image, text=str(n+1), compound="left",
@@ -1245,8 +1286,8 @@ class PropertyEditor:
                 button.pack(side="left", padx=2)
                 self.style_buttons[n] = button
             self.mark_style()
-        self.quality_names = {1:"低劣", 2:"普通", 3:"超强", 4:"魔法", 5:"套装", 6:"稀有",
-                              7:"暗金", 8:"手工", 9:"淬炼"}
+        self.quality_names = {1:tr('低劣'), 2:tr('普通'), 3:tr('超强'), 4:tr('魔法'), 5:tr('套装'), 6:tr('稀有'),
+                              7:tr('暗金'), 8:tr('手工'), 9:tr('淬炼')}
         self.quality_ids = (2,3,4) if item.quality in (2,3,4) and not item.runeword and not item.class_affix else (item.quality,)
         if item.quality == 4 and (self.table.is_a(item.code, "char") or self.table.is_a(item.code, "ring")
                                   or self.table.is_a(item.code, "amul") or self.table.is_a(item.code, "jewl")):
@@ -1262,13 +1303,13 @@ class PropertyEditor:
 
         body = ttk.Panedwindow(outer, orient="horizontal")
         body.pack(fill="both", expand=True)
-        left = ttk.Labelframe(body, text="物品词条", width=312, padding=8)
+        left = ttk.Labelframe(body, text=tr('物品词条'), width=312, padding=8)
         right = ttk.Frame(body, width=440, padding=(14, 0, 0, 0))
         body.add(left, weight=2)
         body.add(right, weight=3)
         card = ttk.Frame(body, width=265, style="Card.TFrame", padding=12)
         body.add(card, weight=2)
-        ttk.Label(card, text="装备预览", style="Card.TLabel").pack(anchor="w")
+        ttk.Label(card, text=tr('装备预览'), style="Card.TLabel").pack(anchor="w")
         self.art_image = editor.item_icon(item, 115, 110)
         self.card_image = ttk.Label(card, image=self.art_image, style="Card.TLabel")
         self.card_image.pack(pady=12)
@@ -1277,14 +1318,14 @@ class PropertyEditor:
         self.card_lines = tk.Text(card, background="#f4f8fd", foreground="#192f45",
                                   relief="flat", borderwidth=0, padx=4, width=20, wrap="word")
         self.card_lines.pack(fill="both", expand=True, pady=(8, 0))
-        self.group = tk.StringVar(value="装备词条")
+        self.group = tk.StringVar(value=tr('装备词条'))
         selector = ttk.Combobox(left, state="readonly", textvariable=self.group, values=list(self.groups))
         selector.pack(fill="x", pady=(0, 8))
         selector.bind("<<ComboboxSelected>>", lambda event: self.show_group())
         toolbar = ttk.Frame(left)
         toolbar.pack(side="bottom", fill="x", pady=(8, 0))
-        ttk.Button(toolbar, text="添加词条 ＋", command=self.new_row).pack(side="left")
-        ttk.Button(toolbar, text="删除选中词条", command=self.remove).pack(side="right")
+        ttk.Button(toolbar, text=tr('添加词条 ＋'), command=self.new_row).pack(side="left")
+        ttk.Button(toolbar, text=tr('删除选中词条'), command=self.remove).pack(side="right")
         self.rows = ttk.Treeview(left, show="tree", selectmode="browse")
         self.rows.column("#0", width=230)
         scroll = ttk.Scrollbar(left, command=self.rows.yview)
@@ -1293,7 +1334,7 @@ class PropertyEditor:
         self.rows.pack(fill="both", expand=True)
         self.rows.bind("<<TreeviewSelect>>", self.select)
 
-        ttk.Label(right, text="选择词条类型", style="Heading.TLabel").pack(anchor="w", pady=(0, 6))
+        ttk.Label(right, text=tr('选择词条类型'), style="Heading.TLabel").pack(anchor="w", pady=(0, 6))
         counts = Counter(self.options.values())
         labels = [f"{self.options[sid]}（{sid}）" if counts[self.options[sid]] > 1 else self.options[sid]
                   for sid in self.ids]
@@ -1331,12 +1372,12 @@ class PropertyEditor:
                           wraplength=362).pack(anchor="w")
             return
         self.affix_choices = {}
-        for kind, label in (("prefix","魔法前缀"), ("suffix","魔法后缀")):
+        for kind, label in (("prefix",tr('魔法前缀')), ("suffix",tr('魔法后缀'))):
             current = self.item.qdata.get(kind, 0)
-            options = [(0,"无")] + [(r["id"], r["n"]) for r in G.affix_options(self.table,self.item.code,kind) if r["ok"]]
+            options = [(0,tr('无'))] + [(r["id"], r["n"]) for r in G.affix_options(self.table,self.item.code,kind) if r["ok"]]
             if current and all(i != current for i,_ in options):
                 stored = self.table.affix(kind,current)
-                options.append((current,stored["n"] if stored else f"词缀 {current}"))
+                options.append((current,stored["n"] if stored else tr('词缀 {0}').format(current)))
             row = ttk.Frame(self.affix_panel)
             row.pack(fill="x", pady=2)
             ttk.Label(row,text=label,width=8).pack(side="left")
@@ -1359,7 +1400,7 @@ class PropertyEditor:
             changed = {kind for kind in chosen if chosen[kind] != self.item.qdata.get(kind,0)}
             if not changed:
                 return
-            keep = self.groups["装备词条"]
+            keep = self.groups[tr('装备词条')]
             new = G.reaffix(self.table, self.item.copy(props=keep), **chosen)
             affected = set()
             for kind in changed:
@@ -1370,7 +1411,7 @@ class PropertyEditor:
             merged = [p for p in keep if p[:2] not in affected]
             merged.extend(p for p in new.props if p[:2] in affected)
             self.item = new
-            self.groups["装备词条"] = sorted(merged,key=lambda p:p[0])
+            self.groups[tr('装备词条')] = sorted(merged,key=lambda p:p[0])
             self.show_group()
         except ValueError:
             self.fill_affixes()
@@ -1391,11 +1432,11 @@ class PropertyEditor:
                     if options:
                         generated = G.reaffix(self.table,new,**{kind:options[0]["id"]})
                         new = generated
-                        self.groups["装备词条"] = G.merge_props(
-                            self.table,self.groups["装备词条"],generated.props)
+                        self.groups[tr('装备词条')] = G.merge_props(
+                            self.table,self.groups[tr('装备词条')],generated.props)
                         break
                 else:
-                    raise ValueError("此底材没有可用的魔法词缀。")
+                    raise ValueError(tr('此底材没有可用的魔法词缀。'))
             self.item = new
             self.fill_affixes()
             self.show_group()
@@ -1451,11 +1492,11 @@ class PropertyEditor:
         self.skill_level = None
         self.parameter = tk.StringVar(value=str(param or 0))
         pick = self.picker.current()
-        self.add_button.configure(text="加入列表" if self.index is None else "更新这一行",
+        self.add_button.configure(text=tr('加入列表') if self.index is None else tr('更新这一行'),
                                   state="normal" if pick >= 0 else "disabled")
         if pick < 0:
             self.refresh_card()
-            self.caption.configure(text=f"展开下拉栏，从 {len(self.ids)} 个可用类型中选择。")
+            self.caption.configure(text=tr('展开下拉栏，从 {0} 个可用类型中选择。').format(len(self.ids)))
             return
         sid = self.ids[pick]
         self.caption.configure(text=itemtext.stat_label(self.table, sid))
@@ -1465,13 +1506,13 @@ class PropertyEditor:
         def row_for(label):
             row = ttk.Frame(self.fields_frame)
             row.pack(fill="x", pady=3)
-            ttk.Label(row, text=label, width=13).pack(side="left")
+            ttk.Label(row, text=label, width=15, wraplength=135).pack(side="left")
             return row
 
         def input_row(label, variable, lo, hi):
             row = row_for(label)
             ttk.Spinbox(row, textvariable=variable, from_=lo, to=hi, width=10).pack(side="left", padx=5)
-            ttk.Label(row, text=f"{lo} 至 {hi}").pack(side="left")
+            ttk.Label(row, text=tr('{0} 至 {1}').format(lo, hi)).pack(side="left")
             variable.trace_add("write", lambda *_: self.show_preview())
 
         def select_layer(label, choices, selected, fallback):
@@ -1495,30 +1536,30 @@ class PropertyEditor:
                        and (sid != 151 or n in itemtext.AURA_SKILLS)]
             counts = Counter(name for _, name in entries)
             skills = [(n, f"{name}（{n}）" if counts[name] > 1 else name) for n, name in entries]
-            select_layer("灵气" if sid == 151 else "技能", skills, skill_id,
-                         itemtext.skill_label(self.table, skill_id) if skill_id is not None else "未知技能")
+            select_layer(tr('灵气') if sid == 151 else tr('技能'), skills, skill_id,
+                         itemtext.skill_label(self.table, skill_id) if skill_id is not None else tr('未知技能'))
         elif sid == 83:
-            select_layer("职业", list(enumerate(itemtext.CLASS_LABELS)), param, f"职业 {param}")
+            select_layer(tr('职业'), list(enumerate(itemtext.CLASS_LABELS)), param, tr('职业 {0}').format(param))
         elif sid == 188:
             trees = [(cls * 8 + tab, itemtext.tree_label(self.skill_tabs, cls * 8 + tab))
                      for cls in range(len(itemtext.CLASS_LABELS)) for tab in range(3)]
-            select_layer("技能树", trees, param, f"技能树 {param}")
+            select_layer(tr('技能树'), trees, param, tr('技能树 {0}').format(param))
         elif sid == 126:
-            select_layer("元素", list(enumerate(itemtext.ELEMENTS)), param, f"元素 {param}")
+            select_layer(tr('元素'), list(enumerate(itemtext.ELEMENTS)), param, tr('元素 {0}').format(param))
         elif param_max:
-            input_row("参数编号", self.parameter, 0, param_max)
+            input_row(tr('参数编号'), self.parameter, 0, param_max)
 
         if packed_skill:
             self.skill_level = tk.StringVar(value=str(param & 63 if param is not None else 1))
-            input_row("技能等级", self.skill_level, 0, 63)
+            input_row(tr('技能等级'), self.skill_level, 0, 63)
 
-        names = {17:("最小增伤", "最大增伤"), 48:("最小火焰伤害", "最大火焰伤害"),
-                 50:("最小闪电伤害", "最大闪电伤害"), 52:("最小魔法伤害", "最大魔法伤害"),
-                 54:("最小冰冷伤害", "最大冰冷伤害", "持续帧数"),
-                 57:("最小毒素速率", "最大毒素速率", "持续帧数")}
+        names = {17:(tr('最小增伤'), tr('最大增伤')), 48:(tr('最小火焰伤害'), tr('最大火焰伤害')),
+                 50:(tr('最小闪电伤害'), tr('最大闪电伤害')), 52:(tr('最小魔法伤害'), tr('最大魔法伤害')),
+                 54:(tr('最小冰冷伤害'), tr('最大冰冷伤害'), tr('持续帧数')),
+                 57:(tr('最小毒素速率'), tr('最大毒素速率'), tr('持续帧数'))}
         if sid == 204:
             packed = vals[0] if vals is not None else 257
-            for label, value in (("剩余次数", packed & 255), ("最大次数", packed >> 8)):
+            for label, value in ((tr('剩余次数'), packed & 255), (tr('最大次数'), packed >> 8)):
                 var = tk.StringVar(value=str(value))
                 self.entries.append(var)
                 input_row(label, var, 0, 255)
@@ -1530,7 +1571,7 @@ class PropertyEditor:
                 value = vals[i] if vals is not None else max(lo, min(hi, default))
                 var = tk.StringVar(value=str(value))
                 self.entries.append(var)
-                title = "触发概率 (%)" if sid in itemtext.PROC_EVENTS else "灵气等级" if sid == 151 else "加成等级" if sid in (83, 97, 107, 126, 127, 188) else "数值"
+                title = tr('触发概率 (%)') if sid in itemtext.PROC_EVENTS else tr('灵气等级') if sid == 151 else tr('加成等级') if sid in (83, 97, 107, 126, 127, 188) else tr('数值')
                 input_row(label[i] if i < len(label) else title, var, lo, hi)
         self.show_preview()
 
@@ -1541,13 +1582,13 @@ class PropertyEditor:
         if self.skill_level is not None:
             level = int(self.skill_level.get())
             if not 0 <= level <= 63:
-                raise ValueError("技能等级须在 0 至 63 之间。")
+                raise ValueError(tr('技能等级须在 0 至 63 之间。'))
             param = (param << 6) | level
         values = [int(entry.get()) for entry in self.entries]
         if sid == 204:
             current, maximum = values
             if not 0 <= current <= maximum <= 255:
-                raise ValueError("聚气次数须满足 0 ≤ 剩余次数 ≤ 最大次数 ≤ 255。")
+                raise ValueError(tr('聚气次数须满足 0 ≤ 剩余次数 ≤ 最大次数 ≤ 255。'))
             values = [(maximum << 8) | current]
         G.validate_stat(self.table, sid, param, values)
         return sid, param, values
@@ -1570,7 +1611,7 @@ class PropertyEditor:
                 rows.append(row)
             else:
                 rows[self.index] = row
-        draft = self.item.copy(gfx=self.gfx, props=groups["装备词条"], rw_props=groups.get("符文之语词条"))
+        draft = self.item.copy(gfx=self.gfx, props=groups[tr('装备词条')], rw_props=groups.get(tr('符文之语词条')))
         title, lines = self.editor.tooltip_lines(draft)
         self.art_image = self.editor.item_icon(draft, 115, 110)
         self.card_image.configure(image=self.art_image)
@@ -1579,13 +1620,13 @@ class PropertyEditor:
         self.card_title.configure(text=title,foreground=tint)
         self.preview.configure(foreground=tint)
         self.card_lines.configure(foreground=tint)
-        lines.insert(0,P.LABELS.get(P.quality(draft),"普通")+" · "+("已鉴定" if self.identified.get() else "未鉴定"))
+        lines.insert(0,P.LABELS.get(P.quality(draft),tr('普通'))+" · "+(tr('已鉴定') if self.identified.get() else tr('未鉴定')))
         if self.ethereal is not None and self.ethereal.get() != self.item.ethereal:
-            lines.insert(1, "无形状态将启用" if self.ethereal.get() else "无形状态将关闭")
+            lines.insert(1, tr('无形状态将启用') if self.ethereal.get() else tr('无形状态将关闭'))
         if self.sockets is not None and self.sockets.get().isdigit():
             sockets = int(self.sockets.get())
             if sockets != (self.item.sockets or 0):
-                lines.insert(1, f"应用后镶孔数：{sockets}")
+                lines.insert(1, tr('应用后镶孔数：{0}').format(sockets))
         self.card_lines.configure(state="normal")
         self.card_lines.delete("1.0", "end")
         self.card_lines.insert("1.0", "\n".join(lines))
@@ -1595,7 +1636,7 @@ class PropertyEditor:
         value = self.read_fields()
         if any((sid, param) == value[:2] and i != self.index
                for i, (sid, param, _) in enumerate(self.current)):
-            raise ValueError("已有相同类型及参数的词条，请修改已有行。")
+            raise ValueError(tr('已有相同类型及参数的词条，请修改已有行。'))
         if self.index is None:
             self.current.append(value)
             index = len(self.current) - 1
@@ -1620,7 +1661,7 @@ class PropertyEditor:
         else:
             self.commit_current_row()
             draft = I.reencode(self.table, draft)
-            self.editor.edit_item("props", props=self.groups["装备词条"], runeword=self.groups.get("符文之语词条"),
+            self.editor.edit_item("props", props=self.groups[tr('装备词条')], runeword=self.groups.get(tr('符文之语词条')),
                                   sockets=int(self.sockets.get()) if self.sockets is not None else None,
                                   ethereal=self.ethereal.get() if self.ethereal is not None else None,
                                   draft=draft)
