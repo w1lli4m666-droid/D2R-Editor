@@ -55,6 +55,8 @@ def clear(frame):
     for w in frame.winfo_children(): w.destroy()
 
 class HeroPages:
+    drop_area = dict(relx=.5, rely=.46, anchor="center", relwidth=.78, height=236)
+
     def setup_pages(self):
         if not hasattr(self,'sections'):
             self.stash_source=None
@@ -67,12 +69,51 @@ class HeroPages:
         if hasattr(self.root,'TkdndVersion') and not hasattr(self,'_drop_bound'):
             self._drop_bound=True
             self.root.drop_target_register('DND_Files')
+            self.root.dnd_bind('<<DropEnter>>', self.drag_enter)
+            self.root.dnd_bind('<<DropLeave>>', self.drag_leave)
             self.root.dnd_bind('<<Drop>>', self.drop)
+        self.drop_overlay=None
         for p in (self.stats,self.skills,self.quests,self.wps):
             ttk.Label(p,text=tr('请先拖入 .d2s 存档，或选择人物模板。')).pack()
         self.draw_stash()
 
+    def drag_enter(self,event):
+        if self.root.grab_current():
+            return 'refuse_drop'
+        # Some drag sources only supply the filename on release.
+        paths=self.root.tk.splitlist(event.data) if event.data else ()
+        if paths and (len(paths)!=1 or Path(paths[0]).suffix.lower() not in ('.d2s','.d2i')):
+            return 'refuse_drop'
+        if self.drop_overlay is None:
+            self.clear_hover()
+            prompt=tr('将 .d2s 存档拖入窗口')
+            if paths and Path(paths[0]).suffix.lower()=='.d2i':
+                prompt=tr('将 .d2i 共享储物箱拖入窗口')
+            page=self.tabs.nametowidget(self.tabs.select())
+            overlay=tk.Canvas(page,bg='#dce1e7',highlightthickness=0,bd=0)
+            self.drop_overlay=overlay
+            border=overlay.create_rectangle(0,0,0,0,outline=P.BLUE,width=2,dash=(8,5))
+            label=overlay.create_text(0,0,text=prompt,fill=P.INK,
+                                      font=('Microsoft YaHei UI',18,'bold'),justify='center')
+
+            def layout(event):
+                w,h=event.width,event.height
+                overlay.coords(border,2,2,w-2,h-2)
+                overlay.coords(label,w/2,h/2)
+                overlay.itemconfigure(label,width=max(1,w-40))
+
+            overlay.bind('<Configure>',layout)
+            overlay.place(**self.drop_area)
+        return 'copy'
+
+    def drag_leave(self,event):
+        if self.drop_overlay is not None:
+            self.drop_overlay.destroy()
+            self.drop_overlay=None
+        return 'copy'
+
     def drop(self,event):
+        self.drag_leave(event)
         paths=self.root.tk.splitlist(event.data)
         if len(paths)!=1 or self.root.grab_current():
             self.status.set(tr('请关闭弹窗后一次拖入一个文件。'))

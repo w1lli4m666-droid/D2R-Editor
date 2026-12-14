@@ -36,6 +36,10 @@ def theme(root):
                  font=('Microsoft YaHei UI',10),arrowcolor='#375371',insertcolor=INK)
     st.configure('TButton',background='#f3f7fc',padding=(9,5),bordercolor='#c6d5e5',relief='flat')
     st.map('TButton',background=[('pressed','#ccdef3'),('active','#e0edfc')],foreground=[('disabled','#758599'),('active',BLUE)])
+    st.configure('Home.TButton',background=BLUE,foreground='white',padding=(15,9),
+                 bordercolor=BLUE,lightcolor=BLUE,darkcolor=BLUE)
+    st.map('Home.TButton',background=[('pressed','#0c3971'),('active','#104887')],
+           foreground=[('active','white'),('pressed','white')])
     st.configure('TNotebook',background='#f0f4f9',borderwidth=1)
     st.configure('TNotebook.Tab',background='#f0f4f9',padding=(13,7),foreground='#40566f')
     st.map('TNotebook.Tab',padding=[('selected',(13,7))],expand=[('selected',(0,0,0,0))],background=[('selected',BLUE),('active','#e1ecfa')],foreground=[('selected','white'),('active',BLUE)])

@@ -49,7 +49,7 @@ class Editor(HeroPages):
     def build_window(self):
         root=self.root
         root.title(tr("暗黑破坏神 II · 本地存档编辑器"))
-        self.path = tk.StringVar(value=tr('拖入 .d2s 角色或 .d2i 共享箱，或使用人物模板创建新角色'))
+        self.path = tk.StringVar()
         self.status = tk.StringVar(value=tr('等待打开存档'))
         top = ttk.Frame(root, padding=14)
         top.pack(fill="x")
@@ -67,15 +67,15 @@ class Editor(HeroPages):
             self.tabs.add(tab, text=label)
         self.tooltip=self.tip_timer=self.hover_uid=None
         self.setup_pages()
-        home=ttk.Frame(self.gear,padding=32,style="Card.TFrame")
-        home.place(relx=.5,rely=.46,anchor="center",relwidth=.78)
-        ttk.Label(home,text=tr('载入或创建角色'),style="Item.TLabel").pack(pady=10)
-        ttk.Label(home,text=tr('将 .d2s 存档拖入窗口，或选择 8 个职业、23 套配装中的一种开始编辑。'),style="Card.TLabel").pack(pady=8)
+        home=ttk.Frame(self.gear,style="Card.TFrame",cursor="hand2")
+        home.place(**self.drop_area)
         actions=ttk.Frame(home,style="Card.TFrame")
-        actions.pack(pady=16)
+        actions.place(relx=.5,rely=.5,anchor="center")
+        for area in (home,actions):
+            area.bind("<Button-1>",lambda event:self.run(self.open))
         for label,fn in [(tr('打开角色存档'),self.open),(tr('新建 / 人物模板'),self.templates),(tr('载入共享储物箱'),self.open_stash)]:
-            action_button(actions,label,lambda fn=fn:self.run(fn))
-        ttk.Label(home,text=tr('仅在本机处理   ·   原存档保持不变   ·   编辑后请导出副本'),style="Card.TLabel").pack()
+            ttk.Button(actions,text=label,style="Home.TButton",cursor="hand2",
+                       command=lambda fn=fn:self.run(fn)).pack(side="left",padx=6)
 
     def switch_language(self, code):
         import heropages, skill_help
@@ -629,6 +629,33 @@ class Editor(HeroPages):
         if self.block is not None:
             self.select_item(self.uid)
 
+    def grid_text(self, x, y, w, h, text, color, *, heading=False, slot=False):
+        """Fit translated text using actual Tk bounds, including font fallback."""
+        c = self.canvas
+        node = c.create_text(x+w/2, y+h/2, text=text, fill=color, justify="center",
+                             tags="grid_text")
+        def fits(value, size):
+            c.itemconfigure(node, text=value,
+                            font=("Microsoft YaHei UI", -size, "bold" if heading else "normal"))
+            l,t,r,b = c.bbox(node)
+            return l >= x+1 and r <= x+w-1 and t >= y+1 and b <= y+h-1
+
+        for size in range(14 if heading else 13, 8 if slot else 9, -1):
+            if fits(text, size):
+                return
+            if h >= 30:
+                if " " in text and fits(text.replace(" ", "\n"), size):
+                    return
+                if " " not in text and not text.isascii():
+                    mid = (len(text)+1)//2
+                    if fits(text[:mid]+"\n"+text[mid:], size):
+                        return
+        # A one-cell ring or amulet can be narrower than its full name.
+        for n in range(min(len(text)-1, w//4), 0, -1):
+            if fits(text[:n]+("…" if n>1 else ""), 10):
+                return
+        c.delete(node)
+
     def paint_gear(self):
         c = self.canvas
         self.clear_hover()
@@ -639,16 +666,20 @@ class Editor(HeroPages):
         height = max(c.winfo_height(), 240)
         cell = max(18, min(45, (width - 30) // 10, (height - 56) // (10 if view == "stash" else 12)))
         if view == "overview":
-            cell = max(12, min(40, (width - 46) // 24, (height - 113) // 12))
+            vertical = (height-113)//12 if self.block.merc_items else min((height-78)//10, (height-130)//8)
+            cell = max(12, min(40, (width - 50) // 24, vertical))
         origin = (width - cell * 10) // 2
         player = self.block.player
 
-        def label(x, y, text):
+        def label(x, y, text, limit=None):
+            if limit:
+                self.grid_text(x, y, limit, 24, text, "#244564", heading=True)
+                return
             c.create_text(x, y, text=text, fill="#244564", anchor="nw",
                           font=("Microsoft YaHei UI", 10, "bold"))
 
         def grid(items, x, y, cols, rows, title, page=None, belt=False):
-            label(x, y, title)
+            label(x, y, title, 4*cell+12 if view=="overview" and (belt or page==I.PAGE_CUBE) else None)
             y += 26
             for yy in range(rows):
                 for xx in range(cols):
@@ -672,12 +703,13 @@ class Editor(HeroPages):
                     self.paint_item(it, left, top, w*cell, h*cell)
                 else:
                     c.create_rectangle(left, top, left+w*cell, top+h*cell, fill="#f3f6fa", outline="#cdd8e4")
-                    c.create_text(left+w*cell/2, top+h*cell/2, text=text, fill="#556b81")
+                    self.grid_text(left, top, w*cell, h*cell, text, "#556b81", slot=True)
 
         def stored(page):
             return [it for it in player if it.mode == I.MODE_STORED and it.page == page]
 
         def draw_extras(origin, stacked=False):
+            limit = 4*cell+12 if stacked else None
             belt = [it for it in player if it.mode == I.MODE_BELT]
             grid(belt, origin, 12, 4, 4, tr('腰带'), belt=True)
             cube_y = 45+4*cell if stacked else 12
@@ -685,19 +717,19 @@ class Editor(HeroPages):
             if self.block.has_cube():
                 grid(stored(I.PAGE_CUBE), cube_x, cube_y, 3, 4, tr('赫拉迪克方块'), I.PAGE_CUBE)
             else:
-                label(cube_x, cube_y, tr('无方块'))
+                label(cube_x, cube_y, tr('无方块'), limit)
             merc_y = 78+8*cell if stacked else 48+4*cell
-            label(origin, merc_y, tr('佣兵装备'))
+            label(origin, merc_y, tr('佣兵装备'), limit)
             if self.block.merc_items:
                 layout = ((1,0,0,2,1,tr('头部')), (4,2,0,2,3,tr('武器')),
                           (3,0,1,2,2,tr('护甲')), (5,0,3,2,1,tr('副手')))
                 slots(self.block.merc_items, layout, origin, merc_y+24)
             else:
-                label(origin, merc_y+24, tr('暂无装备'))
+                label(origin, merc_y+24, tr('暂无装备'), limit)
 
         def draw_character(origin):
             label(origin, 10, tr('当前装备'))
-            label(origin+8*cell, 10, tr('备用武器'))
+            self.grid_text(origin+8*cell, 10, 2*cell+6, 24, tr('备用武器'), "#244564", heading=True)
             slots(player, ((1,3,0,2,2,tr('头部')), (2,5,1,1,1,tr('项链')), (4,0,1,2,4,tr('主手')),
                   (3,3,2,2,3,tr('护甲')), (5,6,1,2,4,tr('副手')), (10,0,5,2,1,tr('手套')),
                   (9,6,5,2,1,tr('鞋子')), (6,2,5,1,1,tr('戒指')), (8,3,5,2,1,tr('腰带')),
@@ -727,8 +759,7 @@ class Editor(HeroPages):
         if art:
             c.create_image(x+w/2, y+h/2, image=art)
         else:
-            c.create_text(x+w/2, y+h/2, text=title if w >= 55 else title[:3], width=max(12,w-5),
-                          fill=color, font=("Microsoft YaHei UI", 8))
+            self.grid_text(x, y, w, h, title, color)
         self.hits.append((it.uid, x, y, x+w, y+h))
 
     def start_pick(self, event):
