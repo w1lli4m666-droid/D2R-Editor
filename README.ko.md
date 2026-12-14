@@ -1,6 +1,6 @@
 # D2R Editor
 
-[English](README.en.md) · [简体中文](README.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
 Windows x64용 디아블로 II 레저렉션 오프라인 저장 파일 편집기입니다. **v105** 캐릭터와 공유 보관함을 지원하며, 아이템 이미지와 기술 아이콘 및 캐릭터 템플릿을 내장했습니다.
 

@@ -1,6 +1,6 @@
 # D2R Editor
 
-[English](README.en.md) · [简体中文](README.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
 適用於 Windows x64 的《暗黑破壞神 II：獄火重生》離線存檔編輯器。支援 **v105** 角色和共用儲物箱。貼圖與人物範本已內建。
 

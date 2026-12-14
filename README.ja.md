@@ -1,6 +1,6 @@
 # D2R Editor
 
-[English](README.en.md) · [简体中文](README.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
 Windows x64 向けの『ディアブロ II リザレクテッド』オフラインセーブエディターです。**v105** のキャラクターと共有保管箱に対応し、アイテム画像、スキルアイコン、キャラクターテンプレートを内蔵しています。
 
